@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Techfest 2026 — Build in 3D</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --gold:#FFD700;
+    --cyan:#00FFFF;
+    --magenta:#FF00AA;
+    --dark:#050510;
+    --dark2:#0A0A20;
+    --glass:rgba(255,255,255,0.05);
+  }
+  html,body{width:100%;height:100%;overflow-x:hidden;background:var(--dark);color:#fff;font-family:'Rajdhani',sans-serif}
+  
+  #canvas-bg{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0}
+  
+  .section{position:relative;z-index:10;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 40px}
+  
+  /* NAV */
+  nav{position:fixed;top:0;left:0;right:0;z-index:100;display:flex;justify-content:space-between;align-items:center;padding:20px 60px;background:rgba(5,5,16,0.7);backdrop-filter:blur(20px);border-bottom:1px solid rgba(0,255,255,0.1)}
+  .logo{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:4px;color:var(--cyan);text-shadow:0 0 20px rgba(0,255,255,0.5)}
+  .nav-links{display:flex;gap:40px}
+  .nav-links a{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:3px;color:rgba(255,255,255,0.6);text-decoration:none;text-transform:uppercase;transition:color .3s}
+  .nav-links a:hover{color:var(--cyan)}
+  
+  /* HERO */
+  #hero{padding-top:120px}
+  .hero-badge{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:6px;color:var(--cyan);border:1px solid rgba(0,255,255,0.3);padding:8px 20px;margin-bottom:30px;text-transform:uppercase;animation:fadeUp .8s ease forwards}
+  .hero-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(80px,15vw,180px);line-height:.9;text-align:center;animation:fadeUp .8s .2s ease both}
+  .hero-title .line1{display:block;color:#fff;letter-spacing:10px}
+  .hero-title .line2{display:block;background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .hero-sub{font-size:18px;font-weight:300;letter-spacing:3px;color:rgba(255,255,255,0.5);margin-top:30px;text-align:center;animation:fadeUp .8s .4s ease both}
+  .hero-cta{display:flex;gap:20px;margin-top:60px;animation:fadeUp .8s .6s ease both}
+  .btn-primary{font-family:'Space Mono',monospace;font-size:12px;letter-spacing:3px;padding:16px 40px;background:var(--cyan);color:var(--dark);border:none;cursor:pointer;text-transform:uppercase;font-weight:700;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transition:all .3s;text-decoration:none;display:inline-block}
+  .btn-primary:hover{background:var(--magenta);transform:translateY(-3px)}
+  .btn-secondary{font-family:'Space Mono',monospace;font-size:12px;letter-spacing:3px;padding:16px 40px;background:transparent;color:var(--cyan);border:1px solid var(--cyan);cursor:pointer;text-transform:uppercase;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transition:all .3s;text-decoration:none;display:inline-block}
+  .btn-secondary:hover{background:rgba(0,255,255,0.1);transform:translateY(-3px)}
+  .scroll-indicator{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;animation:fadeUp .8s .8s ease both}
+  .scroll-indicator span{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:4px;color:rgba(255,255,255,0.3)}
+  .scroll-line{width:1px;height:60px;background:linear-gradient(to bottom,var(--cyan),transparent);animation:scrollPulse 2s infinite}
+  
+  /* STATS */
+  #stats{padding:60px 40px;min-height:auto;flex-direction:row;gap:0;border-top:1px solid rgba(255,255,255,0.05);border-bottom:1px solid rgba(255,255,255,0.05);background:rgba(0,0,0,0.3)}
+  .stat-item{flex:1;text-align:center;padding:40px 20px;border-right:1px solid rgba(255,255,255,0.05)}
+  .stat-item:last-child{border-right:none}
+  .stat-num{font-family:'Bebas Neue',sans-serif;font-size:72px;letter-spacing:4px;line-height:1;color:var(--cyan);text-shadow:0 0 30px rgba(0,255,255,0.3)}
+  .stat-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:4px;color:rgba(255,255,255,0.4);margin-top:8px;text-transform:uppercase}
+  
+  /* EVENTS */
+  #events{background:linear-gradient(180deg,rgba(0,0,0,0) 0%,rgba(10,10,32,0.8) 50%,rgba(0,0,0,0) 100%)}
+  .section-label{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:6px;color:var(--magenta);margin-bottom:20px}
+  .section-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(48px,8vw,100px);letter-spacing:6px;text-align:center;margin-bottom:60px;line-height:1}
+  .events-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;width:100%;max-width:1200px;background:rgba(255,255,255,0.05)}
+  .event-card{background:var(--dark2);padding:48px 36px;position:relative;overflow:hidden;cursor:pointer;transition:all .4s}
+  .event-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--magenta));transform:scaleX(0);transform-origin:left;transition:transform .4s}
+  .event-card:hover{background:rgba(0,255,255,0.03)}
+  .event-card:hover::before{transform:scaleX(1)}
+  .event-num{font-family:'Bebas Neue',sans-serif;font-size:80px;color:rgba(255,255,255,0.04);position:absolute;top:10px;right:20px;letter-spacing:0;line-height:1}
+  .event-tag{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:4px;color:var(--cyan);margin-bottom:16px;text-transform:uppercase}
+  .event-name{font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;letter-spacing:2px;margin-bottom:12px;line-height:1.2}
+  .event-desc{font-size:15px;color:rgba(255,255,255,0.4);line-height:1.6;font-weight:300;margin-bottom:24px}
+  .event-prize{display:inline-flex;align-items:center;gap:8px;font-family:'Space Mono',monospace;font-size:12px;color:var(--gold);letter-spacing:2px}
+  .prize-dot{width:6px;height:6px;border-radius:50%;background:var(--gold);display:inline-block}
+  
+  /* TIMELINE */
+  #timeline{background:rgba(0,0,0,0.4)}
+  .timeline-track{position:relative;max-width:800px;width:100%;margin-top:40px}
+  .timeline-line{position:absolute;left:50%;top:0;bottom:0;width:1px;background:linear-gradient(to bottom,transparent,var(--cyan),var(--magenta),transparent);transform:translateX(-50%)}
+  .timeline-item{display:flex;gap:60px;margin-bottom:60px;position:relative}
+  .timeline-item:nth-child(even){flex-direction:row-reverse}
+  .timeline-dot{position:absolute;left:50%;top:8px;width:12px;height:12px;border:2px solid var(--cyan);background:var(--dark);transform:translateX(-50%) rotate(45deg)}
+  .timeline-content{flex:1;padding:24px 28px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);transition:all .3s}
+  .timeline-content:hover{border-color:rgba(0,255,255,0.3);background:rgba(0,255,255,0.03)}
+  .timeline-date{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--cyan);margin-bottom:8px}
+  .timeline-title{font-size:20px;font-weight:700;letter-spacing:2px;margin-bottom:6px}
+  .timeline-sub{font-size:14px;color:rgba(255,255,255,0.4);font-weight:300}
+  .timeline-spacer{flex:1}
+  
+  /* SPEAKERS */
+  #speakers .speakers-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;max-width:1100px;width:100%;background:rgba(255,255,255,0.04)}
+  .speaker-card{background:var(--dark);padding:36px 28px;text-align:center;position:relative;overflow:hidden;transition:all .3s}
+  .speaker-card::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,255,255,0.05),rgba(255,0,170,0.05));opacity:0;transition:.3s}
+  .speaker-card:hover::after{opacity:1}
+  .speaker-avatar{width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--magenta));margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:32px;color:var(--dark)}
+  .speaker-name{font-size:18px;font-weight:700;letter-spacing:2px;margin-bottom:4px}
+  .speaker-role{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--magenta);margin-bottom:8px;text-transform:uppercase}
+  .speaker-org{font-size:13px;color:rgba(255,255,255,0.35)}
+  
+  /* REGISTER */
+  #register{text-align:center}
+  .register-box{max-width:600px;width:100%;border:1px solid rgba(0,255,255,0.2);padding:60px;position:relative;overflow:hidden;background:rgba(0,0,0,0.5)}
+  .register-box::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:conic-gradient(from 0deg,transparent,rgba(0,255,255,0.03),transparent,rgba(255,0,170,0.03),transparent);animation:spin 8s linear infinite}
+  .register-inner{position:relative;z-index:1}
+  .register-title{font-family:'Bebas Neue',sans-serif;font-size:56px;letter-spacing:6px;margin-bottom:16px}
+  .register-sub{font-size:16px;color:rgba(255,255,255,0.5);margin-bottom:40px;font-weight:300;line-height:1.6}
+  .input-group{display:flex;flex-direction:column;gap:16px;margin-bottom:32px;text-align:left}
+  .input-group input{width:100%;padding:14px 20px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#fff;font-family:'Rajdhani',sans-serif;font-size:15px;outline:none;transition:all .3s}
+  .input-group input:focus{border-color:var(--cyan);background:rgba(0,255,255,0.03)}
+  .input-group input::placeholder{color:rgba(255,255,255,0.2);letter-spacing:2px}
+  
+  /* FOOTER */
+  footer{position:relative;z-index:10;padding:40px 60px;border-top:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between;align-items:center}
+  .footer-logo{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:4px;color:rgba(255,255,255,0.3)}
+  .footer-copy{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;color:rgba(255,255,255,0.2)}
+  
+  /* GLITCH */
+  .glitch{position:relative;display:inline-block}
+  .glitch::before,.glitch::after{content:attr(data-text);position:absolute;top:0;left:0;width:100%;height:100%;font-family:'Bebas Neue',sans-serif}
+  .glitch::before{color:var(--cyan);animation:glitch1 3s infinite;clip-path:polygon(0 0,100% 0,100% 35%,0 35%)}
+  .glitch::after{color:var(--magenta);animation:glitch2 3s infinite;clip-path:polygon(0 65%,100% 65%,100% 100%,0 100%)}
+  
+  /* CURSOR */
+  .cursor{position:fixed;width:12px;height:12px;border:2px solid var(--cyan);border-radius:50%;pointer-events:none;z-index:9999;transition:all .1s;transform:translate(-50%,-50%)}
+  .cursor-trail{position:fixed;width:40px;height:40px;border:1px solid rgba(0,255,255,0.2);border-radius:50%;pointer-events:none;z-index:9998;transition:all .3s;transform:translate(-50%,-50%)}
+  
+  /* ANIMATIONS */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes scrollPulse{0%,100%{opacity:1;transform:scaleY(1)}50%{opacity:0.3;transform:scaleY(0.6)}}
+  @keyframes glitch1{0%,100%{transform:none;opacity:1}7%{transform:skewX(-30deg);opacity:.75}10%{transform:none;opacity:1}27%{transform:none;opacity:1}30%{transform:skewX(20deg);opacity:.75}35%{transform:none;opacity:1}}
+  @keyframes glitch2{0%,100%{transform:none;opacity:1}15%{transform:skewX(10deg);opacity:.75}20%{transform:none;opacity:1}42%{transform:none;opacity:1}45%{transform:skewX(-15deg);opacity:.75}50%{transform:none;opacity:1}}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.05)}}
+  
+  .reveal{opacity:0;transform:translateY(40px);transition:opacity .8s ease,transform .8s ease}
+  .reveal.visible{opacity:1;transform:translateY(0)}
+
+  @media(max-width:768px){
+    .events-grid{grid-template-columns:1fr}
+    #speakers .speakers-grid{grid-template-columns:repeat(2,1fr)}
+    #stats{flex-direction:column}
+    .stat-item{border-right:none;border-bottom:1px solid rgba(255,255,255,0.05)}
+    nav{padding:16px 24px}
+    .hero-cta{flex-direction:column}
+    .timeline-item,.timeline-item:nth-child(even){flex-direction:column;padding-left:40px}
+    .timeline-line{left:16px}
+    .timeline-dot{left:16px}
+    .timeline-spacer{display:none}
+    footer{flex-direction:column;gap:12px;text-align:center}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+<div class="cursor" id="cursor"></div>
+<div class="cursor-trail" id="cursorTrail"></div>
+
+<nav>
+  <div class="logo">TECHFEST</div>
+  <div class="nav-links">
+    <a href="#events">Events</a>
+    <a href="#timeline">Schedule</a>
+    <a href="#speakers">Speakers</a>
+    <a href="#register">Register</a>
+  </div>
+</nav>
+
+<section id="hero" class="section">
+  <div class="hero-badge">// Annual Tech Festival — 2026</div>
+  <h1 class="hero-title">
+    <span class="line1 glitch" data-text="TECH">TECH</span>
+    <span class="line2">FEST</span>
+  </h1>
+  <p class="hero-sub">WHERE INNOVATION MEETS DIMENSION</p>
+  <div class="hero-cta">
+    <a href="#register" class="btn-primary">Register Now</a>
+    <a href="#events" class="btn-secondary">Explore Events</a>
+  </div>
+  <div class="scroll-indicator">
+    <span>Scroll</span>
+    <div class="scroll-line"></div>
+  </div>
+</section>
+
+<section id="stats" class="section">
+  <div class="stat-item reveal">
+    <div class="stat-num" id="stat1">0</div>
+    <div class="stat-label">Participants</div>
+  </div>
+  <div class="stat-item reveal">
+    <div class="stat-num" id="stat2">0</div>
+    <div class="stat-label">Events</div>
+  </div>
+  <div class="stat-item reveal">
+    <div class="stat-num" id="stat3">0</div>
+    <div class="stat-label">Speakers</div>
+  </div>
+  <div class="stat-item reveal">
+    <div class="stat-num" id="stat4">₹0L</div>
+    <div class="stat-label">Prize Pool</div>
+  </div>
+</section>
+
+<section id="events" class="section">
+  <div class="section-label reveal">// Featured Events</div>
+  <h2 class="section-title reveal">COMPETE<br>& CREATE</h2>
+  <div class="events-grid reveal">
+    <div class="event-card">
+      <div class="event-num">01</div>
+      <div class="event-tag">// Flagship</div>
+      <h3 class="event-name">Build in 3D</h3>
+      <p class="event-desc">Design an immersive 3D interactive website with scroll animations, dynamic transitions, and full creative freedom.</p>
+      <div class="event-prize"><span class="prize-dot"></span>Prize: 100 Coins</div>
+    </div>
+    <div class="event-card">
+      <div class="event-num">02</div>
+      <div class="event-tag">// AI Track</div>
+      <h3 class="event-name">Neural Hack</h3>
+      <p class="event-desc">Build AI-powered solutions that tackle real-world problems. From LLMs to computer vision — all approaches welcome.</p>
+      <div class="event-prize"><span class="prize-dot"></span>Prize: ₹50,000</div>
+    </div>
+    <div class="event-card">
+      <div class="event-num">03</div>
+      <div class="event-tag">// Robotics</div>
+      <h3 class="event-name">Mech Wars</h3>
+      <p class="event-desc">Engineer autonomous robots to navigate obstacle courses, collect targets, and outlast the competition.</p>
+      <div class="event-prize"><span class="prize-dot"></span>Prize: ₹40,000</div>
+    </div>
+    <div class="event-card">
+      <div class="event-num">04</div>
+      <div class="event-tag">// Security</div>
+      <h3 class="event-name">CTF Cipher</h3>
+      <p class="event-desc">Capture the Flag — test your cybersecurity skills across forensics, crypto, binary exploitation, and web challenges.</p>
+      <div class="event-prize"><span class="prize-dot"></span>Prize: ₹30,000</div>
+    </div>
+    <div class="event-card">
+      <div class="event-num">05</div>
+      <div class="event-tag">// Design</div>
+      <h3 class="event-name">UX Sprint</h3>
+      <p class="event-desc">48-hour design marathon. Research, prototype, and present a complete user experience for a real product brief.</p>
+      <div class="event-prize"><span class="prize-dot"></span>Prize: ₹25,000</div>
+    </div>
+    <div class="event-card">
+      <div class="event-num">06</div>
+      <div class="event-tag">// Quantum</div>
+      <h3 class="event-name">Q-Code</h3>
+      <p class="event-desc">Solve complex computational challenges using quantum algorithms and explore the frontier of quantum computing.</p>
+      <div class="event-prize"><span class="prize-dot"></span>Prize: ₹35,000</div>
+    </div>
+  </div>
+</section>
+
+<section id="timeline" class="section">
+  <div class="section-label reveal">// Schedule</div>
+  <h2 class="section-title reveal">EVENT<br>TIMELINE</h2>
+  <div class="timeline-track reveal">
+    <div class="timeline-line"></div>
+    <div class="timeline-item">
+      <div class="timeline-content">
+        <div class="timeline-date">DAY 1 — 09:00</div>
+        <div class="timeline-title">Opening Ceremony</div>
+        <div class="timeline-sub">Keynote by Techfest Director & inaugural address</div>
+      </div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-spacer"></div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-spacer"></div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-date">DAY 1 — 11:00</div>
+        <div class="timeline-title">Workshops Begin</div>
+        <div class="timeline-sub">Parallel tracks: AI/ML, Web3, Robotics, Design</div>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-content">
+        <div class="timeline-date">DAY 1 — 18:00</div>
+        <div class="timeline-title">Hackathon Kickoff</div>
+        <div class="timeline-sub">Problem statements released — 36 hours begin</div>
+      </div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-spacer"></div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-spacer"></div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-date">DAY 2 — 14:00</div>
+        <div class="timeline-title">Speaker Sessions</div>
+        <div class="timeline-sub">Industry leaders share insights on future tech trends</div>
+      </div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-content">
+        <div class="timeline-date">DAY 3 — 10:00</div>
+        <div class="timeline-title">Finals & Judging</div>
+        <div class="timeline-sub">Top teams present to panel of expert judges</div>
+      </div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-spacer"></div>
+    </div>
+    <div class="timeline-item">
+      <div class="timeline-spacer"></div>
+      <div class="timeline-dot"></div>
+      <div class="timeline-content">
+        <div class="timeline-date">DAY 3 — 18:00</div>
+        <div class="timeline-title">Award Ceremony</div>
+        <div class="timeline-sub">Winners announced, prizes distributed, closing gala</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="speakers" class="section">
+  <div class="section-label reveal">// Speakers</div>
+  <h2 class="section-title reveal">VISIONARY<br>MINDS</h2>
+  <div class="speakers-grid reveal">
+    <div class="speaker-card">
+      <div class="speaker-avatar">AK</div>
+      <div class="speaker-name">Arjun Kapoor</div>
+      <div class="speaker-role">CTO</div>
+      <div class="speaker-org">DeepMind India</div>
+    </div>
+    <div class="speaker-card">
+      <div class="speaker-avatar">SR</div>
+      <div class="speaker-name">Shreya Rao</div>
+      <div class="speaker-role">Founder</div>
+      <div class="speaker-org">QuantumLeap AI</div>
+    </div>
+    <div class="speaker-card">
+      <div class="speaker-avatar">VM</div>
+      <div class="speaker-name">Vikram Mehta</div>
+      <div class="speaker-role">VP Engineering</div>
+      <div class="speaker-org">Google X</div>
+    </div>
+    <div class="speaker-card">
+      <div class="speaker-avatar">PD</div>
+      <div class="speaker-name">Priya Desai</div>
+      <div class="speaker-role">Head of Design</div>
+      <div class="speaker-org">Apple India</div>
+    </div>
+  </div>
+</section>
+
+<section id="register" class="section">
+  <div class="register-box">
+    <div class="register-inner">
+      <div class="section-label">// Join the Future</div>
+      <h2 class="register-title">REGISTER</h2>
+      <p class="register-sub">Secure your spot at India's most immersive tech festival. Limited seats available.</p>
+      <div class="input-group">
+        <input type="text" placeholder="// Full Name">
+        <input type="email" placeholder="// Email Address">
+        <input type="text" placeholder="// Institution / Organization">
+      </div>
+      <a href="#" class="btn-primary" style="display:block;text-align:center;clip-path:none;width:100%">Secure Your Spot →</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="footer-logo">TECHFEST 2026</div>
+  <div class="footer-copy">© 2026 Techfest. Built in 3D.</div>
+</footer>
+
+<script>
+// ---- THREE.JS BACKGROUND ----
+const canvas = document.getElementById('canvas-bg');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+camera.position.set(0, 0, 30);
+
+// Particle field
+const particleGeo = new THREE.BufferGeometry();
+const count = 2000;
+const positions = new Float32Array(count * 3);
+const colors = new Float32Array(count * 3);
+for(let i = 0; i < count; i++){
+  positions[i*3] = (Math.random()-0.5)*100;
+  positions[i*3+1] = (Math.random()-0.5)*100;
+  positions[i*3+2] = (Math.random()-0.5)*60;
+  const t = Math.random();
+  if(t < 0.5){ colors[i*3]=0; colors[i*3+1]=1; colors[i*3+2]=1; }
+  else if(t < 0.8){ colors[i*3]=1; colors[i*3+1]=0; colors[i*3+2]=0.67; }
+  else{ colors[i*3]=1; colors[i*3+1]=0.84; colors[i*3+2]=0; }
+}
+particleGeo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+particleGeo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+const particleMat = new THREE.PointsMaterial({size:0.15,vertexColors:true,transparent:true,opacity:0.7});
+const particles = new THREE.Points(particleGeo, particleMat);
+scene.add(particles);
+
+// Grid
+const gridHelper = new THREE.GridHelper(100, 40, 0x002244, 0x001122);
+gridHelper.position.y = -15;
+gridHelper.material.transparent = true;
+gridHelper.material.opacity = 0.3;
+scene.add(gridHelper);
+
+// Floating 3D objects
+const objects = [];
+const geoms = [
+  new THREE.OctahedronGeometry(1.5,0),
+  new THREE.TetrahedronGeometry(1.5,0),
+  new THREE.BoxGeometry(2,2,2),
+  new THREE.IcosahedronGeometry(1.5,0),
+];
+const mat1 = new THREE.MeshBasicMaterial({color:0x00FFFF,wireframe:true,transparent:true,opacity:0.15});
+const mat2 = new THREE.MeshBasicMaterial({color:0xFF00AA,wireframe:true,transparent:true,opacity:0.12});
+const mat3 = new THREE.MeshBasicMaterial({color:0xFFD700,wireframe:true,transparent:true,opacity:0.10});
+const mats = [mat1,mat2,mat3];
+for(let i=0;i<12;i++){
+  const mesh = new THREE.Mesh(geoms[i%4], mats[i%3]);
+  mesh.position.set((Math.random()-0.5)*50,(Math.random()-0.5)*40,(Math.random()-0.5)*20-10);
+  mesh.userData = {rx:Math.random()*0.01-0.005, ry:Math.random()*0.01-0.005, vy:(Math.random()-0.5)*0.02};
+  scene.add(mesh);
+  objects.push(mesh);
+}
+
+// Mouse parallax
+let mx=0, my=0;
+window.addEventListener('mousemove', e=>{
+  mx = (e.clientX/window.innerWidth-0.5)*2;
+  my = (e.clientY/window.innerHeight-0.5)*2;
+});
+
+// Animate
+let t = 0;
+function animate(){
+  requestAnimationFrame(animate);
+  t += 0.005;
+  particles.rotation.y = t * 0.05;
+  particles.rotation.x = t * 0.02;
+  objects.forEach(o=>{
+    o.rotation.x += o.userData.rx;
+    o.rotation.y += o.userData.ry;
+    o.position.y += o.userData.vy;
+    if(o.position.y > 25) o.position.y = -25;
+    if(o.position.y < -25) o.position.y = 25;
+  });
+  camera.position.x += (mx * 3 - camera.position.x) * 0.05;
+  camera.position.y += (-my * 2 - camera.position.y) * 0.05;
+  camera.lookAt(0,0,0);
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---- CUSTOM CURSOR ----
+const cursor = document.getElementById('cursor');
+const trail = document.getElementById('cursorTrail');
+window.addEventListener('mousemove', e=>{
+  cursor.style.left = e.clientX+'px';
+  cursor.style.top = e.clientY+'px';
+  setTimeout(()=>{ trail.style.left=e.clientX+'px'; trail.style.top=e.clientY+'px'; },80);
+});
+
+// ---- SCROLL REVEAL ----
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('visible'); } });
+},{threshold:0.15});
+reveals.forEach(r=>observer.observe(r));
+
+// ---- COUNTER ANIMATION ----
+function animateCount(el, target, suffix='', prefix=''){
+  let start = 0;
+  const step = target/60;
+  const interval = setInterval(()=>{
+    start = Math.min(start+step, target);
+    el.textContent = prefix + Math.floor(start) + suffix;
+    if(start >= target) clearInterval(interval);
+  }, 25);
+}
+const statsSection = document.getElementById('stats');
+const statsObserver = new IntersectionObserver(entries=>{
+  if(entries[0].isIntersecting){
+    animateCount(document.getElementById('stat1'), 5000, '+');
+    animateCount(document.getElementById('stat2'), 40, '+');
+    animateCount(document.getElementById('stat3'), 60, '+');
+    document.getElementById('stat4').textContent = '₹10L';
+    statsObserver.disconnect();
+  }
+},{threshold:0.5});
+statsObserver.observe(statsSection);
+
+// ---- SMOOTH SCROLL ----
+document.querySelectorAll('a[href^="#"]').forEach(a=>{
+  a.addEventListener('click',e=>{
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if(target) target.scrollIntoView({behavior:'smooth'});
+  });
+});
+</script>
+</body>
+</html>
